@@ -7,6 +7,9 @@
 # as the idle lock starts, and with misc.allow_session_lock_restore (in
 # hyprland.lua) the new shell takes over that lock; locking is also the safe
 # default whenever we can't tell whether the session was locked.
+# Before each restart it checks that Hyprland really has that option on and
+# reloads the config if not: on 2026-12-01 a git rewrite of hyprland.lua left
+# Hyprland on a version without it, and every restarted shell died at re-lock.
 # Shell stderr (where Wayland protocol errors go) is appended to
 # $XDG_RUNTIME_DIR/caelestia-shell.log.
 #
@@ -21,12 +24,18 @@ delay=5
 
 running() { pgrep -u "$USER" -f 'share/caelestia-shell' >/dev/null; }
 has_screen() { hyprctl monitors 2>/dev/null | grep -q '^Monitor'; }
+ensure_lock_restore() {
+    hyprctl -j getoption misc:allow_session_lock_restore 2>/dev/null | grep -q '"bool": true' && return
+    logger -t caelestia-watchdog "allow_session_lock_restore is off, reloading the Hyprland config"
+    hyprctl reload >/dev/null 2>&1
+}
 
 while [[ -S "$sock" ]]; do
     if ! running && has_screen; then
         sleep 2                      # let a dying instance / replugged screens settle
         if ! running && has_screen; then
             logger -t caelestia-watchdog "Caelestia shell not running, restarting"
+            ensure_lock_restore
             echo "=== $(date '+%F %T') watchdog restart ===" >>"$XDG_RUNTIME_DIR/caelestia-shell.log"
             setsid -f caelestia-shell -n >>"$XDG_RUNTIME_DIR/caelestia-shell.log" 2>&1 </dev/null
             sleep 10
