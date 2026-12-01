@@ -88,6 +88,26 @@ in {
     "vt.global_cursor_default=0"   # no blinking text cursor before/after the splash
   ];
 
+  # Numlock on from the start: in the initrd before the disk-unlock (LUKS)
+  # prompt, then on every text console (tuigreet). Hyprland has its own
+  # numlock_by_default in ~/.config/hypr/hyprland.lua.
+  boot.initrd.systemd.extraBin.setleds = "${pkgs.kbd}/bin/setleds";
+  boot.initrd.systemd.services.numlock = {
+    description = "Numlock on before the disk-unlock prompt";
+    wantedBy = [ "sysinit.target" ];
+    before   = [ "cryptsetup-pre.target" "systemd-ask-password-plymouth.service" "sysinit.target" ];
+    unitConfig.DefaultDependencies = false;
+    serviceConfig.Type = "oneshot";
+    script = "for t in /dev/tty[1-6]; do setleds -D +num < $t || true; done";
+  };
+  systemd.services.numlock = {
+    description = "Numlock on for the text consoles";
+    wantedBy = [ "multi-user.target" ];
+    before   = [ "greetd.service" ];
+    serviceConfig.Type = "oneshot";
+    script = "for t in /dev/tty[1-6]; do ${pkgs.kbd}/bin/setleds -D +num < $t || true; done";
+  };
+
   # ---------------------------------------------------------------------------
   # Networking
   # ---------------------------------------------------------------------------
@@ -177,8 +197,9 @@ in {
   services.blueman.enable = true;
 
   # ---------------------------------------------------------------------------
-  # Key Remapping — Capslock → a  (mirrors keyd on Pop!_OS); F1 / F2 are
-  # monitor brightness down / up; F11 / F12 are
+  # Key Remapping — Capslock → a  (mirrors keyd on Pop!_OS); F1 / F2 stay
+  # plain F1 / F2 (monitor brightness is Fn + F1 / Fn + F2, sent natively by
+  # the Logitech keyboard, handled via Caelestia); F11 / F12 are
   # mute / volume down without Fn (the Logitech keyboard has them on Fn + F11 /
   # Fn + F12, while volume up is its own key). Plain F11 / F12 are never used
   # ---------------------------------------------------------------------------
@@ -188,8 +209,6 @@ in {
       ids = [ "*" ];
       settings.main = {
         capslock = "a";
-        f1       = "brightnessdown";   # monitors over DDC/CI, via Caelestia
-        f2       = "brightnessup";
         f11      = "mute";
         f12      = "volumedown";
       };

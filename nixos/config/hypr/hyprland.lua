@@ -78,7 +78,11 @@ hl.on("hyprland.start", function()
         hl.dispatch(hl.dsp.submap("autolock"))
     end
     -- Caelestia shell: bar, launcher, notifications, lock screen, idle, wallpaper
-    hl.exec_cmd("caelestia shell -d")
+    -- (stderr kept in $XDG_RUNTIME_DIR/caelestia-shell.log: Wayland protocol
+    -- errors only show up there, not in Quickshell's own log)
+    hl.exec_cmd("setsid -f caelestia-shell -n >>\"$XDG_RUNTIME_DIR/caelestia-shell.log\" 2>&1")
+    -- Restarts the shell whenever it dies (see caelestia-watchdog.sh)
+    hl.exec_cmd("bash ~/.config/hypr/caelestia-watchdog.sh")
     -- First login only: default wallpaper and the light theme generated from it
     -- (Caelestia keeps whatever is picked later: launcher >wallpaper, >scheme)
     hl.exec_cmd("[ -f ~/.local/state/caelestia/wallpaper/path.txt ] || { caelestia wallpaper -f ~/Pictures/Wallpapers/quasar.webp; caelestia scheme set -n dynamic -m light; }")
@@ -95,7 +99,7 @@ end)
 -- screen comes back, restart whatever died.
 hl.on("monitor.added", function()
     apply_desks()
-    hl.exec_cmd("pgrep -u \"$USER\" -f 'share/caelestia-shell' >/dev/null || caelestia shell -d")
+    hl.exec_cmd("pgrep -u \"$USER\" -f 'share/caelestia-shell' >/dev/null || setsid -f caelestia-shell -n >>\"$XDG_RUNTIME_DIR/caelestia-shell.log\" 2>&1")
     hl.exec_cmd("systemctl --user restart --no-block xdg-desktop-portal-gtk.service polkit-agent.service")
 end)
 -- A desk screen unplugged: the others of that desk go back to "auto"
@@ -106,8 +110,9 @@ hl.on("monitor.removed", function() apply_desks() end)
 -- ---------------------------------------------------------------------------
 hl.config({
     input = {
-        kb_layout    = "us",
-        follow_mouse = 1,
+        kb_layout          = "us",
+        numlock_by_default = true,
+        follow_mouse       = 1,
         sensitivity  = 0,
 
         touchpad = {
@@ -185,6 +190,9 @@ hl.config({
         disable_splash_rendering = true,
         animate_manual_resizes   = true,
         focus_on_activate        = true,
+        -- If the lock screen client dies, let a restarted Caelestia take the
+        -- lock back over instead of leaving a dead, unusable locked session
+        allow_session_lock_restore = true,
     },
 })
 
@@ -494,10 +502,10 @@ hl.bind("XF86AudioPlay", exec("playerctl play-pause"), { description = "Media: P
 hl.bind("XF86AudioPrev", exec("playerctl previous"), { description = "Media: Previous track", locked = true })
 hl.bind("XF86AudioNext", exec("playerctl next"), { description = "Media: Next track", locked = true })
 -- Caelestia sets the focused screen's brightness (backlight, or DDC/CI on
--- desktop monitors) and shows its OSD; F1 / F2 send these keys (keyd)
-hl.bind("XF86MonBrightnessUp", hl.dsp.global("caelestia:brightnessUp"), { description = "Media: Brightness up (F2)", locked = true, repeating = true })
-hl.bind("XF86MonBrightnessDown", hl.dsp.global("caelestia:brightnessDown"), { description = "Media: Brightness down (F1)", locked = true, repeating = true })
--- SHIFT + F1 / F2: every screen at once (Caelestia's brightness IPC, per screen)
+-- desktop monitors) and shows its OSD; Fn + F1 / Fn + F2 send these keys (Logitech keyboard, natively)
+hl.bind("XF86MonBrightnessUp", hl.dsp.global("caelestia:brightnessUp"), { description = "Media: Brightness up (Fn + F2)", locked = true, repeating = true })
+hl.bind("XF86MonBrightnessDown", hl.dsp.global("caelestia:brightnessDown"), { description = "Media: Brightness down (Fn + F1)", locked = true, repeating = true })
+-- SHIFT + Fn + F1 / F2: every screen at once (Caelestia's brightness IPC, per screen)
 local function all_screens_brightness(direction)
     return function()
         for _, m in ipairs(hl.get_monitors()) do
@@ -505,8 +513,8 @@ local function all_screens_brightness(direction)
         end
     end
 end
-hl.bind("SHIFT + XF86MonBrightnessUp", all_screens_brightness("up"), { description = "Media: Brightness up, all screens (SHIFT + F2)", locked = true, repeating = true })
-hl.bind("SHIFT + XF86MonBrightnessDown", all_screens_brightness("down"), { description = "Media: Brightness down, all screens (SHIFT + F1)", locked = true, repeating = true })
+hl.bind("SHIFT + XF86MonBrightnessUp", all_screens_brightness("up"), { description = "Media: Brightness up, all screens (SHIFT + Fn + F2)", locked = true, repeating = true })
+hl.bind("SHIFT + XF86MonBrightnessDown", all_screens_brightness("down"), { description = "Media: Brightness down, all screens (SHIFT + Fn + F1)", locked = true, repeating = true })
 
 -- ── Mouse: drag to move, right-drag to resize ───────────────────────────────
 hl.bind("SUPER + mouse:272", hl.dsp.window.drag(), { description = "Mouse: Move a window", mouse = true })
