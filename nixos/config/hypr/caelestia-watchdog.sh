@@ -10,6 +10,8 @@
 # Before each restart it checks that Hyprland really has that option on and
 # reloads the config if not: on 2026-12-01 a git rewrite of hyprland.lua left
 # Hyprland on a version without it, and every restarted shell died at re-lock.
+# The shell starts without the lock's fd, so it and the apps it launches don't
+# hold the lock after the watchdog is gone.
 # Shell stderr (where Wayland protocol errors go) is appended to
 # $XDG_RUNTIME_DIR/caelestia-shell.log.
 #
@@ -17,7 +19,11 @@
 #   pkill -f caelestia-watchdog.sh; caelestia shell -k
 
 exec 9>"${XDG_RUNTIME_DIR:-/tmp}/caelestia-watchdog.lock"
-flock -n 9 || exit 0
+if ! flock -n 9; then
+    # Up to v0.126.0 the shell (and every app or nmcli it started) inherited
+    # this lock, so it can be held with no watchdog left: only a live one counts
+    pgrep -u "$USER" -f '^bash .*caelestia-watchdog\.sh' | grep -vqx "$$" && exit 0
+fi
 
 sock="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket.sock"
 delay=5
@@ -37,7 +43,7 @@ while [[ -S "$sock" ]]; do
             logger -t caelestia-watchdog "Caelestia shell not running, restarting"
             ensure_lock_restore
             echo "=== $(date '+%F %T') watchdog restart ===" >>"$XDG_RUNTIME_DIR/caelestia-shell.log"
-            setsid -f caelestia-shell -n >>"$XDG_RUNTIME_DIR/caelestia-shell.log" 2>&1 </dev/null
+            setsid -f caelestia-shell -n 9>&- >>"$XDG_RUNTIME_DIR/caelestia-shell.log" 2>&1 </dev/null
             sleep 10
             if running; then
                 delay=5
