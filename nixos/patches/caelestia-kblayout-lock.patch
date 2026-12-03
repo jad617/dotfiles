@@ -1,0 +1,48 @@
+Lock screen: no false "Keyboard layout: English (US)" line. Hypr.kbLayout
+looked the active keymap up in kbMap, a JS Map filled after the binding had
+already run; QML doesn't see Map.set(), so kbLayout stayed "??", never equal
+to the default layout, and the lock screen always reported a layout change.
+The map is now built locally and assigned once, so the binding re-evaluates.
+
+--- a/services/Hypr.qml	2026-12-03 15:05:48.812684778 -0500
++++ b/services/Hypr.qml	2026-12-03 15:05:48.832690962 -0500
+@@ -30,7 +30,7 @@
+     readonly property string defaultKbLayout: keyboard?.layout.split(",")[0] ?? "??"
+     readonly property string kbLayoutFull: keyboard?.activeKeymap ?? Tr.trCtx("Unknown", "keyboard layout")
+     readonly property string kbLayout: kbMap.get(kbLayoutFull) ?? "??"
+-    readonly property var kbMap: new Map()
++    property var kbMap: new Map()
+ 
+     readonly property alias extras: extras
+     readonly property alias options: extras.options
+@@ -164,6 +164,7 @@
+ 
+         path: Quickshell.env("CAELESTIA_XKB_RULES_PATH") || "/usr/share/X11/xkb/rules/base.lst"
+         onLoaded: {
++            const map = new Map();
+             const layoutMatch = text().match(/! layout\n([\s\S]*?)\n\n/);
+             if (layoutMatch) {
+                 const lines = layoutMatch[1].split("\n");
+@@ -173,7 +174,7 @@
+ 
+                     const match = line.match(/^\s*([a-z]{2,})\s+([a-zA-Z() ]+)$/);
+                     if (match)
+-                        root.kbMap.set(match[2], match[1]);
++                        map.set(match[2], match[1]);
+                 }
+             }
+ 
+@@ -186,9 +187,12 @@
+ 
+                     const match = line.match(/^\s*([a-zA-Z0-9_-]+)\s+([a-z]{2,}): (.+)$/);
+                     if (match)
+-                        root.kbMap.set(match[3], match[2]);
++                        map.set(match[3], match[2]);
+                 }
+             }
++
++            // A new object, so bindings on kbMap (kbLayout) re-evaluate
++            root.kbMap = map;
+         }
+     }
+ 
