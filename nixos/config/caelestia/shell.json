@@ -12,8 +12,26 @@
       "lockBeforeSleep": true,
       "timeouts": [
         {
+          "timeout": 600,
+          "idleAction": [
+            "sh",
+            "-c",
+            "caelestia shell lock isLocked | grep -qix true && hyprctl dispatch 'hl.dsp.dpms({ action = \"disable\" })'"
+          ],
+          "returnAction": "dpms on"
+        },
+        {
           "timeout": 900,
           "idleAction": "lock"
+        },
+        {
+          "timeout": 1500,
+          "idleAction": [
+            "sh",
+            "-c",
+            "caelestia shell lock isLocked | grep -qix true && hyprctl dispatch 'hl.dsp.dpms({ action = \"disable\" })'"
+          ],
+          "returnAction": "dpms on"
         }
       ]
     }
