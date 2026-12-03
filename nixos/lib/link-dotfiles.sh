@@ -99,3 +99,23 @@ if [[ ! -e $ROOT$HOME_DIR/.config/caelestia/shell.json ]]; then
     own "$ROOT$HOME_DIR/.config/caelestia/shell.json"
     echo "  created: ~/.config/caelestia/shell.json"
 fi
+
+# OnlyOffice: the system title bar, so it fills its tile (its own title bar
+# draws a see-through shadow border around the window). Not linked: OnlyOffice
+# rewrites this file (window position), so only this one key is set
+OO=$ROOT$HOME_DIR/.config/onlyoffice/DesktopEditors.conf
+if [[ ! -e $OO ]]; then
+    mkdirs "$HOME_DIR/.config/onlyoffice"
+    printf '[General]\ntitlebar=system\n' >"$OO"
+    own "$OO"
+    echo "  created: ~/.config/onlyoffice/DesktopEditors.conf"
+elif ! grep -qx 'titlebar=system' "$OO"; then
+    if grep -q '^titlebar=' "$OO"; then
+        sed -i 's/^titlebar=.*/titlebar=system/' "$OO"
+    elif grep -qx '\[General\]' "$OO"; then
+        sed -i '/^\[General\]$/a titlebar=system' "$OO"
+    else
+        printf '[General]\ntitlebar=system\n' >>"$OO"
+    fi
+    echo "  set: ~/.config/onlyoffice/DesktopEditors.conf titlebar=system"
+fi
