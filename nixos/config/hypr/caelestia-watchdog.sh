@@ -26,6 +26,13 @@ if ! flock -n 9; then
 fi
 
 sock="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket.sock"
+# Started from a TTY or a script, it may lack the Wayland socket name, and then
+# every shell it starts dies at once ("Failed to create wl_display"): ask Hyprland
+if [[ -z ${WAYLAND_DISPLAY:-} ]]; then
+    WAYLAND_DISPLAY=$(hyprctl -j instances 2>/dev/null |
+        grep -A3 "\"$HYPRLAND_INSTANCE_SIGNATURE\"" | sed -n 's/.*"wl_socket": "\(.*\)".*/\1/p')
+    export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-1}"
+fi
 delay=5
 
 running() { pgrep -u "$USER" -f 'share/caelestia-shell' >/dev/null; }

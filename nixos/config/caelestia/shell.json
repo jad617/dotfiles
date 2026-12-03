@@ -29,5 +29,8 @@
   },
   "services": {
     "weatherUnits": "Celsius"
+  },
+  "lock": {
+    "useWallpaper": true
   }
 }
