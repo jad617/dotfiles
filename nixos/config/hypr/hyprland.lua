@@ -569,7 +569,7 @@ local function overview_settings()
                 select_button = 0x110, -- left click: go to that workspace
                 drag_button = 0x111,   -- right drag: move a window to another workspace
                 gestures = { enabled = false },
-                grid = { rows = 2, cols = 3, layers = 1, loop = false }, -- 5 slots per screen
+                grid = { rows = 1, cols = SLOTS, layers = 1, loop = false }, -- one tile per slot, side by side
             },
         },
     })

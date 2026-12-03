@@ -468,7 +468,19 @@ in {
     xdg-utils
   ] ++ lib.optionals isX86 [
     spotify              # music (x86_64 only; Caelestia's media panel controls it)
+    onlyoffice-desktopeditors   # office suite closest to MS Office's .docx/.xlsx/.pptx (x86_64 only)
   ];
+
+  # Office files open in OnlyOffice (x86_64 only, like the package).
+  xdg.mime.defaultApplications = lib.mkIf isX86 (lib.genAttrs [
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"          # .xlsx
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"    # .docx
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation"  # .pptx
+    "application/vnd.ms-excel"                                                   # .xls
+    "application/msword"                                                         # .doc
+    "application/vnd.ms-powerpoint"                                              # .ppt
+    "text/csv"
+  ] (_: "onlyoffice-desktopeditors.desktop"));
 
   # ---------------------------------------------------------------------------
   # Fonts
