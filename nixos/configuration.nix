@@ -138,6 +138,10 @@ in {
     enable = true;
     xwayland.enable = true;
   };
+  # Hyprland plugins at a fixed path for hl.plugin.load in hyprland.lua
+  # (hyprtasking: workspace overview on CTRL + up; source pinned in flake.nix)
+  environment.etc."hypr/plugins/libhyprtasking.so".source =
+    "${pkgs.hyprlandPlugins.hyprtasking}/lib/libhyprtasking.so";
 
   # XDG portals — screen sharing, file picker, etc.
   xdg.portal = {

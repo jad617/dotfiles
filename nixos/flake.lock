@@ -89,6 +89,22 @@
         "type": "github"
       }
     },
+    "hyprtasking-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796154461,
+        "narHash": "sha256-Wmby6ZVAKaYbJU1m1ADIjKKcPcGl8fYTtaWuNHtaGRw=",
+        "owner": "raybbian",
+        "repo": "hyprtasking",
+        "rev": "ad97f082d661f521f783749c50caad9e2509f9d8",
+        "type": "github"
+      },
+      "original": {
+        "owner": "raybbian",
+        "repo": "hyprtasking",
+        "type": "github"
+      }
+    },
     "m3shapes": {
       "inputs": {
         "nixpkgs": [
@@ -204,6 +220,7 @@
       "inputs": {
         "caelestia-shell": "caelestia-shell",
         "hyprmod": "hyprmod",
+        "hyprtasking-src": "hyprtasking-src",
         "neovim-nightly-overlay": "neovim-nightly-overlay",
         "nixpkgs": "nixpkgs_2",
         "wezterm-src": "wezterm-src"

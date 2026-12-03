@@ -489,6 +489,25 @@ hl.bind("CTRL + ALT + down", function() step(1, show) end, { description = "Work
 hl.bind("CTRL + ALT + SHIFT + up", function() step(-1, send) end, { description = "Workspaces: Send window to the previous slot" })
 hl.bind("CTRL + ALT + SHIFT + down", function() step(1, send) end, { description = "Workspaces: Send window to the next slot" })
 
+-- Each screen's slots are tied to it by workspace rules (1–5 → 1st screen,
+-- 11–15 → 2nd…). The overview (below) lays a screen's grid out from these, in
+-- slot order; without them it packs whatever exists, in a shifting order.
+-- Redone when screens come, go or move, since the numbering is left to right.
+local slot_rules = {}
+local function bind_slots()
+    for _, r in ipairs(slot_rules) do r:set_enabled(false) end
+    slot_rules = {}
+    for i, s in ipairs(screens()) do
+        for n = 1, SLOTS do
+            table.insert(slot_rules, hl.workspace_rule({ workspace = tostring((i - 1) * 10 + n), monitor = s.name }))
+        end
+    end
+end
+bind_slots()
+hl.on("monitor.added", bind_slots)
+hl.on("monitor.removed", bind_slots)
+hl.on("monitor.layout_changed", bind_slots)
+
 -- Special workspace (scratchpad)
 hl.bind("SUPER + S", hl.dsp.workspace.toggle_special("magic"), { description = "Workspaces: Scratchpad, show / hide" })
 hl.bind("SUPER + CTRL + S", hl.dsp.window.move({ workspace = "special:magic" }), { description = "Workspaces: Scratchpad, send window there" })
@@ -519,6 +538,119 @@ hl.bind("SHIFT + XF86MonBrightnessDown", all_screens_brightness("down"), { descr
 -- ── Mouse: drag to move, right-drag to resize ───────────────────────────────
 hl.bind("SUPER + mouse:272", hl.dsp.window.drag(), { description = "Mouse: Move a window", mouse = true })
 hl.bind("SUPER + mouse:273", hl.dsp.window.resize(), { description = "Mouse: Resize a window", mouse = true })
+
+-- ---------------------------------------------------------------------------
+-- Overview (hyprtasking plugin, like macOS Mission Control): CTRL + up shows
+-- every screen's workspaces as a live grid. Left click a workspace to go
+-- there (or point at it and press Enter), right drag a window to move it;
+-- CTRL + up or Escape closes it.
+-- Built in nixos/flake.nix, linked to /etc/hypr/plugins by configuration.nix.
+-- If it fails to load (e.g. a Hyprland update it doesn't support yet), the
+-- rest of the config still works and a notification says so.
+-- ---------------------------------------------------------------------------
+-- hl.plugin.load doesn't load it on 0.57.2 (silently), hyprctl does. The load
+-- finishes after this file has run, so the binds look the plugin up when
+-- pressed and the settings are retried until it's there. A reload keeps it.
+local function overview() return hl.plugin.hyprtasking end
+if not overview() then
+    hl.dispatch(hl.dsp.exec_cmd("hyprctl plugin load /etc/hypr/plugins/libhyprtasking.so"))
+end
+local function overview_settings()
+    if not overview() then return false end
+    hl.config({
+        plugin = {
+            hyprtasking = {
+                layout = "grid",
+                gap_size = 12,
+                bg_color = 0xff181926, -- Macchiato crust
+                border_size = 2,
+                exit_on_hovered = false,
+                close_overview_on_reload = true,
+                select_button = 0x110, -- left click: go to that workspace
+                drag_button = 0x111,   -- right drag: move a window to another workspace
+                gestures = { enabled = false },
+                grid = { rows = 2, cols = 3, layers = 1, loop = false }, -- 5 slots per screen
+            },
+        },
+    })
+    return true
+end
+if not overview_settings() then
+    local tries = 0
+    local retry
+    retry = hl.timer(function()
+        tries = tries + 1
+        if overview_settings() or tries >= 40 then
+            retry:set_enabled(false)
+            if tries >= 40 then
+                hl.notification.create({ text = "Overview plugin (hyprtasking) didn't load", timeout = 8000 })
+            end
+        end
+    end, { timeout = 250, type = "repeat" })
+end
+-- A click in the overview switches only the clicked screen. Once it has
+-- closed, the other screens follow like the slot keys (SUPER + W): paired, all
+-- go to that slot; locked, the locked screen stays put (and a click on the
+-- locked screen itself switches only that one).
+local overview_watch, overview_switched
+hl.on("workspace.active", function()
+    if overview_watch then overview_switched = true end
+end)
+local function overview_closed()
+    if not overview_switched then return end
+    local m = hl.get_monitor_at_cursor()
+    local ws = m and m.active_workspace
+    if not ws or not ws.id or ws.id <= 0 then return end
+    hl.dispatch(hl.dsp.focus({ monitor = m.name }))
+    local list = screens()
+    if not frozen(list, m) then show(slot_of(ws.id)) end
+    -- The clicked screen was already there, so show()'s focus change sent no
+    -- "workspace" event: make every bar re-read its screen (see announce)
+    for _, o in ipairs(list) do
+        if o.name ~= m.name then announce(o.name, m.name) end
+    end
+end
+-- While it's open, Enter goes to the workspace under the mouse (like a click)
+-- and Escape closes it where you were. Those two are bound only while it's
+-- open, so they don't reach the focused window then, and every other bind
+-- (CTRL + ALT + arrows, SUPER + 1–5…) keeps working in the overview
+local overview_keys
+local function overview_toggle()
+    local ht = overview()
+    if not ht then
+        hl.notification.create({ text = "Overview plugin (hyprtasking) isn't loaded", timeout = 3000 })
+        return
+    end
+    local opening = not ht.is_active()
+    ht.toggle("all")
+    if not opening or overview_watch then return end
+    overview_keys(true)
+    -- Wait for it to close (click, Enter, Escape, CTRL + up) and its animation to end
+    overview_switched = false
+    overview_watch = hl.timer(function()
+        if ht.is_active() then return end
+        overview_watch:set_enabled(false)
+        overview_watch = nil
+        overview_keys(false)
+        overview_closed()
+    end, { timeout = 50, type = "repeat" })
+end
+local function overview_enter()
+    local ht = overview()
+    if not ht or not ht.is_active() then return end
+    -- the plugin has no "go to hovered" call; closing with exit_on_hovered does it
+    hl.config({ plugin = { hyprtasking = { exit_on_hovered = true } } })
+    ht.toggle("all")
+    hl.config({ plugin = { hyprtasking = { exit_on_hovered = false } } })
+end
+overview_keys = function(on)
+    for _, key in ipairs({ "escape", "Return", "KP_Enter" }) do hl.unbind(key) end
+    if not on then return end
+    hl.bind("escape", overview_toggle, { description = "Workspaces: Overview, close" })
+    hl.bind("Return", overview_enter, { description = "Workspaces: Overview, go to the workspace under the mouse" })
+    hl.bind("KP_Enter", overview_enter, { description = "Workspaces: Overview, go to the workspace under the mouse" })
+end
+hl.bind("CTRL + up", overview_toggle, { description = "Workspaces: Overview, all screens (show / hide)" })
 
 -- ---------------------------------------------------------------------------
 -- HyprMod managed settings (last, so changes made in the app win)
