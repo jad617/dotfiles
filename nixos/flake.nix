@@ -48,6 +48,7 @@
                 ./patches/caelestia-clock-opens-dashboard.patch
                 ./patches/caelestia-brightness.patch
                 ./patches/caelestia-utilities-no-hover.patch
+                ./patches/caelestia-kblayout-lock.patch
               ];
             });
             # with-cli only puts `caelestia` on the shell's own PATH; Hyprland binds need it too
