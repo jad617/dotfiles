@@ -272,10 +272,31 @@ in {
   programs.gamemode.enable = true;
 
   # ---------------------------------------------------------------------------
+  # nix-ld — run prebuilt Linux binaries (terminal-browser's bundled Electron)
+  # ---------------------------------------------------------------------------
+  programs.nix-ld = {
+    enable    = true;
+    libraries = with pkgs; [
+      glib nspr nss atk at-spi2-atk at-spi2-core cups dbus cairo gtk3 pango
+      expat libxkbcommon libgbm mesa libdrm alsa-lib systemd libGL
+      xorg.libX11 xorg.libXcomposite xorg.libXdamage xorg.libXext
+      xorg.libXfixes xorg.libXrandr xorg.libxcb xorg.libxshmfence
+    ];
+  };
+
+
+  # ---------------------------------------------------------------------------
   # Nix — enable flakes permanently after first rebuild
   # ---------------------------------------------------------------------------
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
   nix.settings.auto-optimise-store   = true;
+  # Cap build parallelism: the default (12 jobs × all cores) froze the 16 GB
+  # machine during a big rebuild (wezterm + quickshell + nvidia at once)
+  nix.settings.max-jobs = 4;
+  nix.settings.cores    = 4;
+  # Compressed swap in RAM: memory pressure slows things down instead of
+  # freezing the machine (there is no disk swap)
+  zramSwap.enable = true;
   # Prebuilt packages from nix-community, e.g. neovim-nightly (else built from source)
   nix.settings.extra-substituters       = [ "https://nix-community.cachix.org" ];
   nix.settings.extra-trusted-public-keys = [
@@ -399,7 +420,7 @@ in {
     markdownlint-cli     # Markdown linter
     yamllint             # YAML linter
     ansible-lint         # Ansible linter
-    hadolint             # Dockerfile linter
+    # hadolint           # Dockerfile linter — broken in nixpkgs 2026-12 (language-docker vs GHC 9.12 time); re-enable when fixed
     proselint            # prose linter
     nodejs
     (python3.withPackages (ps: with ps; [ pip pynvim pygobject3 ]))
