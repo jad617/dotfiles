@@ -20,16 +20,9 @@
       url = "git+https://github.com/jad617/wezterm?ref=floating-splits&submodules=1";
       flake = false;
     };
-    # Hyprtasking (workspace overview, CTRL + up): nixpkgs' pin doesn't build on
-    # Hyprland 0.57 (hyprexpo was dropped upstream), its master does. Built
-    # against nixpkgs' Hyprland so the ABI matches. Update: nix flake update hyprtasking-src
-    hyprtasking-src = {
-      url = "github:raybbian/hyprtasking";
-      flake = false;
-    };
   };
 
-  outputs = { self, nixpkgs, neovim-nightly-overlay, caelestia-shell, hyprmod, wezterm-src, hyprtasking-src, ... }:
+  outputs = { self, nixpkgs, neovim-nightly-overlay, caelestia-shell, hyprmod, wezterm-src, ... }:
   let
     sharedModules = [
       {
@@ -64,13 +57,6 @@
                 allowBuiltinFetchGit = true;
               };
             });
-
-            hyprlandPlugins = prev.hyprlandPlugins // {
-              hyprtasking = prev.hyprlandPlugins.hyprtasking.overrideAttrs (_: {
-                version = "0-unstable-${hyprtasking-src.shortRev}";
-                src     = hyprtasking-src;
-              });
-            };
           })
         ];
       }

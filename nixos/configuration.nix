@@ -138,10 +138,6 @@ in {
     enable = true;
     xwayland.enable = true;
   };
-  # Hyprland plugins at a fixed path for hl.plugin.load in hyprland.lua
-  # (hyprtasking: workspace overview on CTRL + up; source pinned in flake.nix)
-  environment.etc."hypr/plugins/libhyprtasking.so".source =
-    "${pkgs.hyprlandPlugins.hyprtasking}/lib/libhyprtasking.so";
 
   # XDG portals — screen sharing, file picker, etc.
   xdg.portal = {
@@ -349,6 +345,7 @@ in {
     # ── Hyprland ecosystem ────────────────────────────────────────────────────
     caelestia-shell      # Caelestia: bar, launcher, notifications, lock, wallpaper, idle
     caelestia-cli        # `caelestia` command (shell, wallpaper, clipboard, ...)
+    quickshell           # runs the Exposé (CTRL + up, config/hypr/expose); Caelestia brings its own
     hyprmod              # Hyprland settings GUI (saves to config/hypr/hyprland-gui.lua)
     fuzzel               # picker used by `caelestia clipboard` / `caelestia emoji`
     hyprcursor
