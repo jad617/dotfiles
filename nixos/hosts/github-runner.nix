@@ -13,10 +13,19 @@
 # Adding a repo: add it to `repos`, nixos-sync, then github-runner-register
 # (nixos/bin) — it puts a one-hour registration token in /etc/github-runners/.
 # Once registered, a runner keeps its own credentials; the token isn't reused.
+#
+# This PC is CI's default, GitHub's machines the fallback: every 2 minutes,
+# while a repo's runner is online on GitHub, github-runner-heartbeat stamps the
+# time in that repo's variable RUNNER_ALIVE_AT (with the user's gh login). A
+# workflow's first job, on GitHub's machines, sends the rest here if that stamp
+# is under 5 minutes old, and to GitHub's machines otherwise (PC off, asleep,
+# offline, runner down). To send CI to GitHub's machines on purpose:
+#   sudo systemctl stop github-runner-heartbeat.timer
 # =============================================================================
 { pkgs, lib, ... }:
 let
   owner = "jad617";
+  user  = "YOUR_USERNAME";   # its gh login reports the runners alive (below)
   repos = [ "envelope-events" "goal-tracker" ];
 in {
   virtualisation.docker.enable = true;
@@ -48,4 +57,26 @@ in {
       SupplementaryGroups = [ "docker" ];
     };
   });
+
+  # The heartbeat: "this PC's runner for <repo> is up", for each repo.
+  systemd.services.github-runner-heartbeat = {
+    description = "Tell GitHub this PC's Actions runners are up (RUNNER_ALIVE_AT)";
+    serviceConfig = { Type = "oneshot"; User = user; };
+    environment.HOME = "/home/${user}";
+    path = with pkgs; [ gh coreutils systemd ];
+    script = ''
+      for repo in ${toString repos}; do
+        systemctl is-active --quiet "github-runner-$repo.service" || continue
+        status=$(gh api "repos/${owner}/$repo/actions/runners" \
+          --jq ".runners[] | select(.name == \"hashirama-$repo\") | .status" || true)
+        if [ "$status" = online ]; then
+          gh variable set RUNNER_ALIVE_AT --body "$(date +%s)" -R "${owner}/$repo" || true
+        fi
+      done
+    '';
+  };
+  systemd.timers.github-runner-heartbeat = {
+    wantedBy    = [ "timers.target" ];
+    timerConfig = { OnBootSec = "30s"; OnUnitActiveSec = "2min"; };
+  };
 }

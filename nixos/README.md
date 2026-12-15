@@ -169,7 +169,14 @@ journalctl -u github-runner-envelope-events -f
 ```
 
 To add a repo: add it to `repos`, `nixos-sync`, then `github-runner-register`
-with its name. A workflow picks this PC with `runs-on: hashirama`.
+with its name.
+
+This PC is CI's default, GitHub's machines the fallback. Every 2 minutes,
+while a repo's runner is online, `github-runner-heartbeat` stamps the time in
+the repo's variable `RUNNER_ALIVE_AT` (with your `gh` login). A workflow's
+first job, on GitHub's machines, sends the others here (`runs-on: hashirama`)
+if the stamp is under 5 minutes old, else to GitHub's machines. To use
+GitHub's machines on purpose: `sudo systemctl stop github-runner-heartbeat.timer`.
 
 ### Caelestia tweaks
 
