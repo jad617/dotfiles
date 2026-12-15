@@ -153,6 +153,24 @@ installers.
 
 For a full re-setup (tmux plugins, zsh as default shell…): `git pull && bash nixos/init.sh`.
 
+### GitHub Actions runners (hashirama)
+
+This PC runs CI for jad617's private repos instead of GitHub's machines
+(GitHub Free has 2,000 minutes a month). `hosts/github-runner.nix` lists the
+repos; each gets its own runner service, `github-runner-<repo>`, as an
+unprivileged user with Docker. A personal account can't share one runner
+across repos, and public repos are left out (free on GitHub, and a runner
+would let anyone's pull request run here).
+
+```bash
+github-runner-register                # every repo: a registration token each, then (re)start
+github-runner-register goal-tracker   # only these
+journalctl -u github-runner-envelope-events -f
+```
+
+To add a repo: add it to `repos`, `nixos-sync`, then `github-runner-register`
+with its name. A workflow picks this PC with `runs-on: hashirama`.
+
 ### Caelestia tweaks
 
 Our changes to Caelestia (bar clicks, clock → dashboard, brightness keys…) are

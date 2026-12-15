@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# =============================================================================
+# github-runner-register — registers this PC's GitHub Actions runners
+# (nixos/hosts/github-runner.nix) with their repos: for each repo, asks GitHub
+# (gh, as you) for a one-hour registration token, puts it in
+# /etc/github-runners/<repo>.token (root only), and restarts its runner, which
+# registers and then keeps its own credentials.
+#
+#   github-runner-register                 every repo in github-runner.nix
+#   github-runner-register goal-tracker    only these
+#
+# Run it after nixos-sync adds a repo, or if a runner shows offline on GitHub
+# (repo → Settings → Actions → Runners). A job running on it is stopped.
+# =============================================================================
+set -euo pipefail
+[[ $EUID -ne 0 ]] || { echo "github-runner-register: run it as yourself, not root (it uses sudo)" >&2 && exit 1; }
+
+NIXOS_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+module=$NIXOS_DIR/hosts/github-runner.nix
+owner=$(sed -n 's/^ *owner *= *"\(.*\)";.*/\1/p' "$module")
+mapfile -t all < <(sed -n 's/^ *repos *= *\[\(.*\)\];.*/\1/p' "$module" | tr -d '"' | tr ' ' '\n' | grep -v '^$')
+repos=("$@")
+[[ ${#repos[@]} -gt 0 ]] || repos=("${all[@]}")
+
+sudo install -d -m 700 -o root -g root /etc/github-runners
+for repo in "${repos[@]}"; do
+    printf '%s ' "$repo:"
+    systemctl cat "github-runner-$repo.service" >/dev/null 2>&1 ||
+        { echo "no runner service (is it in github-runner.nix, and was nixos-sync run?)" && continue; }
+    # GITHUB_TOKEN/GH_TOKEN would win over gh's own login
+    token=$(env -u GITHUB_TOKEN -u GH_TOKEN gh api -X POST "repos/$owner/$repo/actions/runners/registration-token" --jq .token)
+    printf '%s' "$token" | sudo install -m 600 -o root -g root /dev/stdin "/etc/github-runners/$repo.token"
+    # A new token makes the runner register again (the module compares it
+    # with the one it last used).
+    sudo systemctl restart "github-runner-$repo.service"
+    for _ in $(seq 30); do
+        systemctl is-active --quiet "github-runner-$repo.service" &&
+            journalctl -u "github-runner-$repo.service" --since "-2min" -q | grep -q "Listening for Jobs" && break
+        sleep 2
+    done
+    if journalctl -u "github-runner-$repo.service" --since "-2min" -q | grep -q "Listening for Jobs"; then
+        echo "registered, listening for jobs"
+    else
+        echo "not listening yet — journalctl -u github-runner-$repo -e"
+    fi
+done
