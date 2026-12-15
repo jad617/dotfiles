@@ -55,6 +55,10 @@ in {
       NIX_LD              = "/run/current-system/sw/share/nix-ld/lib/ld.so";
       NIX_LD_LIBRARY_PATH = "/run/current-system/sw/share/nix-ld/lib";
     };
+    # The service blocks privileged system calls; Chromium (the browser
+    # tests) calls capset to drop its own capabilities, and its pages crash
+    # without it. That one call is let through; the rest stay blocked.
+    serviceOverrides.SystemCallFilter = [ "capset" ];
     user    = "github-runner";
     group   = "github-runner";
     workDir = "/var/lib/github-runner-work/${repo}";
