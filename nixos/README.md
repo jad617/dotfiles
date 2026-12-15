@@ -157,8 +157,9 @@ For a full re-setup (tmux plugins, zsh as default shell…): `git pull && bash n
 
 This PC runs CI for jad617's private repos instead of GitHub's machines
 (GitHub Free has 2,000 minutes a month). `hosts/github-runner.nix` lists the
-repos; each gets its own runner service, `github-runner-<repo>`, as an
-unprivileged user with Docker. A personal account can't share one runner
+repos; each gets its own runner service, `github-runner-<repo>`, as the
+unprivileged user `github-runner` with Docker, working on disk in
+`/var/lib/github-runner-work/<repo>`. A personal account can't share one runner
 across repos, and public repos are left out (free on GitHub, and a runner
 would let anyone's pull request run here).
 

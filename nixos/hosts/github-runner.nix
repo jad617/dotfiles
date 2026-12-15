@@ -4,8 +4,10 @@
 #
 # A personal account can't share one runner across repos (only an organization
 # can), so there is one runner per repo, all from the list below. Each is a
-# systemd service, github-runner-<repo>, as its own unprivileged user (no access
-# to /home), and can use Docker (security scans run in containers).
+# systemd service, github-runner-<repo>, as the unprivileged user github-runner
+# (no access to /home), and can use Docker (security scans run in containers).
+# Jobs work on disk, in /var/lib/github-runner-work/<repo> — not in the
+# default /run, which is in RAM (a run filled 3 GB of it).
 #
 # Public repos are left out on purpose: their CI is free on GitHub, and a
 # runner there would let anyone's pull request run code on this PC.
@@ -53,10 +55,20 @@ in {
       NIX_LD              = "/run/current-system/sw/share/nix-ld/lib/ld.so";
       NIX_LD_LIBRARY_PATH = "/run/current-system/sw/share/nix-ld/lib";
     };
-    serviceOverrides = {
-      SupplementaryGroups = [ "docker" ];
-    };
+    user    = "github-runner";
+    group   = "github-runner";
+    workDir = "/var/lib/github-runner-work/${repo}";
   });
+
+  users.users.github-runner = {
+    isSystemUser = true;
+    group        = "github-runner";
+    extraGroups  = [ "docker" ];
+    home         = "/var/lib/github-runner-work";
+  };
+  users.groups.github-runner = { };
+  systemd.tmpfiles.rules = [ "d /var/lib/github-runner-work 0750 github-runner github-runner -" ]
+    ++ map (repo: "d /var/lib/github-runner-work/${repo} 0750 github-runner github-runner -") repos;
 
   # The heartbeat: "this PC's runner for <repo> is up", for each repo.
   systemd.services.github-runner-heartbeat = {
