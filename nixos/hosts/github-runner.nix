@@ -32,23 +32,25 @@ let
   # Runners per repo: a workflow's jobs run side by side (a security scan's
   # four at once, a deploy beside them) instead of one after another. Each is
   # its own service, github-runner-<repo>-<n>, with its own work folder.
-  replicas = 3;
+  replicas = 2;
   instances = lib.concatMap (repo: map (n: { inherit repo n; id = "${repo}-${toString n}"; })
     (lib.range 1 replicas)) repos;
 in {
   # Everything CI runs shares one capped group, ci.slice, so the desktop
   # keeps working while it does: the runners, and the Docker containers they
-  # start (cgroup-parent; Docker is here only for CI). At most 8 of the 12
-  # cores and 9 GB of the 15 GB of RAM (slowed from 7 GB), and the desktop
-  # wins any contest for CPU or disk (weight 20 against 100).
+  # start (cgroup-parent; Docker is here only for CI). At most 4 of the 12
+  # cores and 5 GB of the 15 GB of RAM (slowed from 4 GB), and the desktop
+  # wins any contest for CPU or disk (weight 20 against 100). 8 cores and
+  # 9 GB weren't enough: RAM filled, the encrypted disk took the overflow
+  # and the load passed 100.
   systemd.slices.ci = {
     description = "GitHub Actions jobs, capped";
     sliceConfig = {
-      CPUQuota   = "800%";
+      CPUQuota   = "400%";
       CPUWeight  = 20;
       IOWeight   = 20;
-      MemoryHigh = "7G";
-      MemoryMax  = "9G";
+      MemoryHigh = "4G";
+      MemoryMax  = "5G";
       TasksMax   = 8192;
     };
   };
@@ -76,6 +78,8 @@ in {
       procps chromium
     ];
     extraEnvironment = {
+      # Browser tests at most 2 at a time here (envelope's run.js reads it).
+      UITEST_JOBS = "2";
       # nix-ld for prebuilt binaries in the service (sessions get these from
       # programs.nix-ld; a systemd service doesn't).
       NIX_LD              = "/run/current-system/sw/share/nix-ld/lib/ld.so";
