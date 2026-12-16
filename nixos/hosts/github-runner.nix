@@ -36,7 +36,26 @@ let
   instances = lib.concatMap (repo: map (n: { inherit repo n; id = "${repo}-${toString n}"; })
     (lib.range 1 replicas)) repos;
 in {
-  virtualisation.docker.enable = true;
+  # Everything CI runs shares one capped group, ci.slice, so the desktop
+  # keeps working while it does: the runners, and the Docker containers they
+  # start (cgroup-parent; Docker is here only for CI). At most 8 of the 12
+  # cores and 9 GB of the 15 GB of RAM (slowed from 7 GB), and the desktop
+  # wins any contest for CPU or disk (weight 20 against 100).
+  systemd.slices.ci = {
+    description = "GitHub Actions jobs, capped";
+    sliceConfig = {
+      CPUQuota   = "800%";
+      CPUWeight  = 20;
+      IOWeight   = 20;
+      MemoryHigh = "7G";
+      MemoryMax  = "9G";
+      TasksMax   = 8192;
+    };
+  };
+  virtualisation.docker = {
+    enable = true;
+    daemon.settings."cgroup-parent" = "ci.slice";
+  };
 
   services.github-runners = lib.listToAttrs (map ({ repo, n, id }: lib.nameValuePair id {
     enable          = true;
@@ -65,7 +84,10 @@ in {
     # The service blocks privileged system calls; Chromium (the browser
     # tests) calls capset to drop its own capabilities, and its pages crash
     # without it. That one call is let through; the rest stay blocked.
-    serviceOverrides.SystemCallFilter = [ "capset" ];
+    serviceOverrides = {
+      SystemCallFilter = [ "capset" ];
+      Slice = "ci.slice";
+    };
     user    = "github-runner";
     group   = "github-runner";
     workDir = "/var/lib/github-runner-work/${id}";
