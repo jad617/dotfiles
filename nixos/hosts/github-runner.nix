@@ -29,13 +29,20 @@ let
   owner = "jad617";
   user  = "YOUR_USERNAME";   # its gh login reports the runners alive (below)
   repos = [ "envelope-events" "goal-tracker" ];
+  # Runners per repo: a workflow's jobs run side by side (a security scan's
+  # four at once, a deploy beside them) instead of one after another. Each is
+  # its own service, github-runner-<repo>-<n>, with its own work folder.
+  replicas = 3;
+  instances = lib.concatMap (repo: map (n: { inherit repo n; id = "${repo}-${toString n}"; })
+    (lib.range 1 replicas)) repos;
 in {
   virtualisation.docker.enable = true;
 
-  services.github-runners = lib.genAttrs repos (repo: {
+  services.github-runners = lib.listToAttrs (map ({ repo, n, id }: lib.nameValuePair id {
     enable          = true;
     url             = "https://github.com/${owner}/${repo}";
-    name            = "hashirama-${repo}";
+    name            = "hashirama-${id}";
+    # One registration token per repo serves all its runners.
     tokenFile       = "/etc/github-runners/${repo}.token";
     tokenType       = "registration";
     replace         = true;
@@ -61,8 +68,8 @@ in {
     serviceOverrides.SystemCallFilter = [ "capset" ];
     user    = "github-runner";
     group   = "github-runner";
-    workDir = "/var/lib/github-runner-work/${repo}";
-  });
+    workDir = "/var/lib/github-runner-work/${id}";
+  }) instances);
 
   users.users.github-runner = {
     isSystemUser = true;
@@ -72,7 +79,7 @@ in {
   };
   users.groups.github-runner = { };
   systemd.tmpfiles.rules = [ "d /var/lib/github-runner-work 0750 github-runner github-runner -" ]
-    ++ map (repo: "d /var/lib/github-runner-work/${repo} 0750 github-runner github-runner -") repos;
+    ++ map (i: "d /var/lib/github-runner-work/${i.id} 0750 github-runner github-runner -") instances;
 
   # The heartbeat: "this PC's runner for <repo> is up", for each repo.
   systemd.services.github-runner-heartbeat = {
@@ -81,11 +88,11 @@ in {
     environment.HOME = "/home/${user}";
     path = with pkgs; [ gh coreutils systemd ];
     script = ''
+      # Up while at least one of its runners is online on GitHub.
       for repo in ${toString repos}; do
-        systemctl is-active --quiet "github-runner-$repo.service" || continue
-        status=$(gh api "repos/${owner}/$repo/actions/runners" \
-          --jq ".runners[] | select(.name == \"hashirama-$repo\") | .status" || true)
-        if [ "$status" = online ]; then
+        online=$(gh api "repos/${owner}/$repo/actions/runners" \
+          --jq "[.runners[] | select((.name | startswith(\"hashirama-$repo-\")) and .status == \"online\")] | length" || echo 0)
+        if [ "''${online:-0}" -gt 0 ]; then
           gh variable set RUNNER_ALIVE_AT --body "$(date +%s)" -R "${owner}/$repo" || true
         fi
       done
