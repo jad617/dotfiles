@@ -215,7 +215,7 @@
         "lastModified": 1793920347,
         "narHash": "sha256-xJMRAW/4qi00hafACWLiK+fMqmGRXueaanoDHWktGbk=",
         "ref": "floating-splits",
-        "rev": "27fc7f189d70342a1c5e77cdb0a6d18844555d97",
+        "rev": "94a3690fe42eb8e70c4e23a6a5ed3276758b8a06",
         "revCount": 8725,
         "submodules": true,
         "type": "git",
