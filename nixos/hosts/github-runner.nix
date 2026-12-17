@@ -74,7 +74,8 @@ in {
     # run through nix-ld (configuration.nix).
     extraPackages = with pkgs; [
       docker awscli2 jq curl wget zip unzip gnumake gnutar gzip xz git
-      python3 openssl which file findutils gnugrep gnused gawk diffutils
+      # python312: Prowler (weekly scans) supports Python 3.9–3.12 only.
+      python3 python312 openssl which file findutils gnugrep gnused gawk diffutils
       procps chromium
     ];
     extraEnvironment = {
