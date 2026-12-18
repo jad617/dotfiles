@@ -10,9 +10,6 @@ let
   # Folders shared with Pop!_OS: one copy on /backup/shared, seen from both systems
   shared = [ "Pictures" "Downloads" "Documents" "Desktop" ];
 in {
-  # CI runners for jad617's private repos (github-runner.nix)
-  imports = [ ./github-runner.nix ];
-
   networking.hostName = "hashirama";
 
   # The Intel Wireless 3165 (behind root port 00:1c.6) floods the journal with

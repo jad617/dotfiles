@@ -153,32 +153,6 @@ installers.
 
 For a full re-setup (tmux plugins, zsh as default shell…): `git pull && bash nixos/init.sh`.
 
-### GitHub Actions runners (hashirama)
-
-This PC runs CI for jad617's private repos instead of GitHub's machines
-(GitHub Free has 2,000 minutes a month). `hosts/github-runner.nix` lists the
-repos; each gets 2 runner services (`replicas`), `github-runner-<repo>-<n>`,
-so its jobs run side by side, as the unprivileged user `github-runner` with
-Docker, each working on disk in `/var/lib/github-runner-work/<repo>-<n>`. A personal account can't share one runner
-across repos, and public repos are left out (free on GitHub, and a runner
-would let anyone's pull request run here).
-
-```bash
-github-runner-register                # every repo: a registration token each, then (re)start
-github-runner-register goal-tracker   # only these
-journalctl -u github-runner-envelope-events-1 -f
-```
-
-To add a repo: add it to `repos`, `nixos-sync`, then `github-runner-register`
-with its name.
-
-This PC is CI's default, GitHub's machines the fallback. Every 2 minutes,
-while a repo's runner is online, `github-runner-heartbeat` stamps the time in
-the repo's variable `RUNNER_ALIVE_AT` (with your `gh` login). A workflow's
-first job, on GitHub's machines, sends the others here (`runs-on: hashirama`)
-if the stamp is under 5 minutes old, else to GitHub's machines. To use
-GitHub's machines on purpose: `sudo systemctl stop github-runner-heartbeat.timer`.
-
 ### Caelestia tweaks
 
 Our changes to Caelestia (bar clicks, clock → dashboard, brightness keys…) are
