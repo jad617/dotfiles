@@ -113,7 +113,10 @@ hl.on("monitor.removed", function() apply_desks() end)
 -- ---------------------------------------------------------------------------
 hl.config({
     input = {
-        kb_layout          = "us",
+        -- US + French Canada; Ctrl+Space toggles. Caelestia toasts the new
+        -- layout, and the bar shows it (statusIcons kbLayout in shell.json)
+        kb_layout          = "us,ca",
+        kb_options         = "grp:ctrl_space_toggle",
         numlock_by_default = true,
         follow_mouse       = 1,
         sensitivity  = 0,

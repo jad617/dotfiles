@@ -42,6 +42,7 @@
                 ./patches/caelestia-brightness.patch
                 ./patches/caelestia-utilities-no-hover.patch
                 ./patches/caelestia-kblayout-lock.patch
+                ./patches/caelestia-toast-replace-same.patch
               ];
             });
             # with-cli only puts `caelestia` on the shell's own PATH; Hyprland binds need it too

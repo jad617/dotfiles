@@ -1,0 +1,22 @@
+Toasts: a new toast replaces an open one with the same title instead of
+stacking on it, so switching keyboard layout (Ctrl+Space) again, or toggling
+Caps Lock again, shows only the latest toast.
+
+--- a/modules/utilities/toasts/Toasts.qml	2026-12-21 20:31:41.596227635 -0500
++++ b/modules/utilities/toasts/Toasts.qml	2026-12-21 20:31:41.616448662 -0500
+@@ -100,7 +100,14 @@
+         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+         onClicked: modelData.close()
+ 
+-        Component.onCompleted: modelData.lock(this)
++        Component.onCompleted: {
++            modelData.lock(this);
++            // A newer toast replaces an open one with the same title (e.g.
++            // switching keyboard layout again), instead of stacking on it
++            for (const t of Toaster.toasts)
++                if (t !== modelData && !t.closed && t.title === modelData.title)
++                    t.close();
++        }
+ 
+         Anim {
+             id: initAnim
